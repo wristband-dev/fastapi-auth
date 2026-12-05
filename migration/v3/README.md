@@ -36,6 +36,7 @@
 - [Overview of Changes](#overview-of-changes)
 - [Breaking Changes](#breaking-changes)
   - [Minimum Python Version](#minimum-python-version)
+  - [Dependency Changes](#dependency-changes)
   - [Tenant Domain URL Placeholder Removed](#tenant-domain-url-placeholder-removed)
   - [Application-Level Authorization Requests](#application-level-authorization-requests)
   - [parse_tenant_from_root_domain and fallback_login_url Configs Removed](#parse_tenant_from_root_domain-and-fallback_login_url-configs-removed)
@@ -61,6 +62,7 @@
 Version 3.0 is a major release that:
 
 - ✅ Raises the minimum supported Python version to 3.11
+- ✅ Moves from `httpx` to `httpx2`, and updates `wristband-python-jwt` to 0.2.0 and `cryptography` to 50.0.0
 - ✅ Removes the deprecated `{tenant_domain}` URL placeholder
 - ✅ Adds application-level authorization requests, controlled by the new `application_authorization_requests_enabled` config
 - ✅ Removes the `parse_tenant_from_root_domain` and `fallback_login_url` configs, which are now derived from `login_url`
@@ -79,7 +81,7 @@ Version 3.0 is a major release that:
 
 ### Minimum Python Version
 
-The minimum supported Python version is now 3.11. Python 3.9 and 3.10 have reached end of life (Python 3.10 on October 1, 2026).
+The minimum supported Python version is now 3.11. Python 3.9 and 3.10 have reached end of life (Python 3.9 on October 31, 2025, and Python 3.10 on October 1, 2026).
 
 The SDK's `pyproject.toml` now declares:
 
@@ -96,6 +98,43 @@ The SDK's `pyproject.toml` now declares:
 **Key Changes:**
 - Upgrade your app's runtime to Python 3.11 or later
 - Update anything still pinned to Python 3.9 or 3.10, such as CI workflows, Dockerfiles, `.python-version` files, or hosting platform settings
+
+<br>
+
+### Dependency Changes
+
+The SDK's `pyproject.toml` dependencies have changed:
+
+**v2.x:**
+```toml
+dependencies = [
+-   "cryptography>=46.0.6",
+    "fastapi>=0.100.0",
+-   "httpx>=0.24.0",
+-   "wristband-python-jwt==0.1.2"
+]
+```
+
+**v3.x:**
+```toml
+dependencies = [
++   "cryptography>=50.0.0",
+    "fastapi>=0.100.0",
++   "httpx2>=2.17.1",
++   "wristband-python-jwt==0.2.0"
+]
+```
+
+The SDK now uses [httpx2](https://github.com/pydantic/httpx2) for its HTTP calls to Wristband. httpx2 is the maintained continuation of httpx, with the same API. The new `cryptography` floor includes fixes for security advisories published after v46.0.6.
+
+`wristband-python-jwt` v0.2.0 changes how JWT authentication validates tokens:
+- A token whose `exp` claim is missing or isn't a valid number is rejected with a 401
+- The `Bearer` scheme in the `Authorization` header is accepted in any casing (e.g. `bearer` or `BEARER`)
+
+**Key Changes:**
+- No code changes are needed to use the SDK
+- If your app imports `httpx` directly and relied on this SDK to install it, add `httpx` to your own dependencies
+- No changes are needed for tokens issued by Wristband, which always include `exp`
 
 <br>
 
@@ -127,7 +166,7 @@ auth_config = AuthConfig(
 
 v3.x adds support for application-level authorization requests, controlled by the new `application_authorization_requests_enabled` config. When enabled, Wristband accepts authorization requests through your application's vanity domain in addition to tenant vanity domains, which gives your application one fixed, static Authorization Endpoint URL (required by some third-party platforms, such as Supabase).
 
-This changes what the SDK does when it cannot resolve a tenant from the request. When auto-configure is enabled (the default), the value comes from the setting on your Application in the Wristband Dashboard, which is enabled by default. So unless you set `application_authorization_requests_enabled` yourself, upgrading to v3.x can change these redirects:
+This changes what the SDK does when it cannot resolve a tenant from the request. When auto-configure is enabled (the default), the value comes from the setting on your Application in the Wristband Dashboard, which is enabled by default. When auto-configure is disabled, the config defaults to `True`. So unless you set `application_authorization_requests_enabled` yourself, upgrading to v3.x can change these redirects:
 
 | Scenario | v2.x | v3.x (enabled) |
 | -------- | ---- | -------------- |
@@ -148,7 +187,7 @@ auth_config = AuthConfig(
 - Requests where the tenant can be resolved (tenant subdomain, `tenant_name` or `tenant_custom_domain` query parameter, or a default tenant in `LoginConfig`) are unaffected and always use the tenant-level flow
 - `custom_application_login_page_url` is now only used when `application_authorization_requests_enabled` is `False`
 - When enabled and your `login_url` contains the `{tenant_name}` placeholder, the Login State Cookie is scoped to your root domain (e.g. `Domain=.yourapp.com`), since the login starts on your root domain and Wristband redirects back to the tenant's Callback Endpoint
-- When auto-configure is disabled and the config isn't set, it defaults to `False`, which matches the v2.x behavior
+- When auto-configure is disabled and the config isn't set, it defaults to `True`
 
 See [Application-Level Authorization Requests](../../README.md#application-level-authorization-requests) in the README for more details.
 
