@@ -16,7 +16,7 @@ class AuthConfig(BaseModel):
 
     Attributes:
         application_authorization_requests_enabled: Indicates whether application-level authorization requests
-            are enabled. Defaults to False. If True, for login and logout scenarios where neither a tenant name nor
+            are enabled. Defaults to True. If True, for login and logout scenarios where neither a tenant name nor
             a tenant custom domain can be deduced, the user is redirected to the Wristband Authorize Endpoint using
             the application vanity domain to initiate an app-level authorization request. This field is
             auto-configurable.
@@ -114,7 +114,7 @@ class SdkConfiguration(BaseModel):
             An SdkConfiguration instance with the parsed configuration data.
         """
         return SdkConfiguration(
-            application_authorization_requests_enabled=response.get("applicationAuthorizationRequestsEnabled", False),
+            application_authorization_requests_enabled=response.get("applicationAuthorizationRequestsEnabled", True),
             fallback_login_url=response.get("fallbackLoginUrl"),
             login_url=response["loginUrl"],
             redirect_uri=response.get("redirectUri"),

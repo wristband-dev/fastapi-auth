@@ -46,6 +46,8 @@ class TestTenantNameValidation:
     def setup_method(self) -> None:
         self.wristband_auth = WristbandAuth(
             AuthConfig(
+                # These tests check the redirect to the Application-Level Login (Tenant Discovery) Page.
+                application_authorization_requests_enabled=False,
                 auto_configure_enabled=False,
                 client_id="test_client_id",
                 client_secret="test_client_secret",

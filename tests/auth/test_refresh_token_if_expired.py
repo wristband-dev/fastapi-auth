@@ -1,7 +1,7 @@
 from datetime import datetime
 from unittest.mock import Mock, patch
 
-import httpx
+import httpx2
 import pytest
 
 from wristband.fastapi_auth.auth import WristbandAuth
@@ -233,7 +233,7 @@ async def test_refresh_token_if_expired_4xx_error(wristband_auth):
     mock_response.status_code = 401
     mock_response.json.return_value = {"error_description": "Unauthorized client"}
 
-    http_error = httpx.HTTPStatusError("401 Unauthorized", request=Mock(), response=mock_response)
+    http_error = httpx2.HTTPStatusError("401 Unauthorized", request=Mock(), response=mock_response)
 
     with patch.object(wristband_auth._wristband_api, "refresh_token", side_effect=http_error) as mock_refresh:
         with pytest.raises(WristbandError) as exc_info:
@@ -255,7 +255,7 @@ async def test_refresh_token_if_expired_4xx_error_no_json(wristband_auth):
     mock_response.status_code = 400
     mock_response.json.side_effect = Exception("Invalid JSON")
 
-    http_error = httpx.HTTPStatusError("400 Bad Request", request=Mock(), response=mock_response)
+    http_error = httpx2.HTTPStatusError("400 Bad Request", request=Mock(), response=mock_response)
 
     with patch.object(wristband_auth._wristband_api, "refresh_token", side_effect=http_error):
         with pytest.raises(WristbandError) as exc_info:
@@ -273,7 +273,7 @@ async def test_refresh_token_if_expired_5xx_error(wristband_auth):
     # Mock 5xx HTTP error
     mock_response = Mock()
     mock_response.status_code = 500
-    http_error = httpx.HTTPStatusError("500 Internal Server Error", request=Mock(), response=mock_response)
+    http_error = httpx2.HTTPStatusError("500 Internal Server Error", request=Mock(), response=mock_response)
 
     with patch.object(wristband_auth._wristband_api, "refresh_token", side_effect=http_error) as mock_refresh:
         with pytest.raises(WristbandError) as exc_info:

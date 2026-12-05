@@ -180,6 +180,7 @@ class TestWristbandAuthLogin:
             _, cookie_value = assert_single_login_cookie_valid(response)
 
             login_state = self.wristband_auth._decrypt_login_state(cookie_value)
+            assert login_state is not None, "Login state cookie could not be decrypted"
             assert login_state.custom_state
             assert login_state.custom_state["user_preference"] == "dark_mode"
 
@@ -225,6 +226,7 @@ class TestWristbandAuthLogin:
             _, cookie_value = assert_single_login_cookie_valid(response)
 
             login_state = self.wristband_auth._decrypt_login_state(cookie_value)
+            assert login_state is not None, "Login state cookie could not be decrypted"
             # LoginConfig return_url should take precedence over query param
             assert login_state.return_url == config_return_url
 
@@ -270,6 +272,7 @@ class TestWristbandAuthLogin:
             _, cookie_value = assert_single_login_cookie_valid(response)
 
             login_state = self.wristband_auth._decrypt_login_state(cookie_value)
+            assert login_state is not None, "Login state cookie could not be decrypted"
             # Should fall back to query param value
             assert login_state.return_url == query_return_url
 
@@ -312,6 +315,7 @@ class TestWristbandAuthLogin:
             _, cookie_value = assert_single_login_cookie_valid(response)
 
             login_state = self.wristband_auth._decrypt_login_state(cookie_value)
+            assert login_state is not None, "Login state cookie could not be decrypted"
             # Should be None when not specified anywhere
             assert login_state.return_url is None
 
@@ -356,6 +360,7 @@ class TestWristbandAuthLogin:
             _, cookie_value = assert_single_login_cookie_valid(response)
 
             login_state = self.wristband_auth._decrypt_login_state(cookie_value)
+            assert login_state is not None, "Login state cookie could not be decrypted"
             assert login_state.custom_state == custom_state
             assert login_state.return_url == return_url
 
@@ -741,6 +746,7 @@ class TestWristbandAuthEncryptDecryptLoginState:
 
         encrypted = self.wristband_auth._encrypt_login_state(login_state)
         decrypted = self.wristband_auth._decrypt_login_state(encrypted)
+        assert decrypted is not None, "Login state cookie could not be decrypted"
 
         assert decrypted.state == login_state.state
         assert decrypted.code_verifier == login_state.code_verifier

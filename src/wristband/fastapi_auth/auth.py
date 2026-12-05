@@ -9,7 +9,7 @@ from datetime import datetime
 from typing import Any, Awaitable, Callable, List, Literal, Optional, Tuple, Union, cast
 from urllib.parse import quote, urlencode, urljoin, urlsplit, urlunsplit
 
-import httpx
+import httpx2
 from cryptography.fernet import InvalidToken
 from fastapi import HTTPException, Request, Response, status
 from fastapi.responses import RedirectResponse
@@ -586,7 +586,7 @@ class WristbandAuth:
         except InvalidGrantError as e:
             # Do not retry, bail immediately
             raise WristbandError("invalid_refresh_token", e.error_description or "Invalid Refresh Token")
-        except httpx.HTTPStatusError as e:
+        except httpx2.HTTPStatusError as e:
             # Any remaining 4xx error also indicates an invalid refresh token.
             if 400 <= e.response.status_code < 500:
                 try:
@@ -1435,7 +1435,8 @@ class WristbandAuth:
         try:
             token = jwt_validator.extract_bearer_token(auth_header)
         except ValueError:
-            token = ""
+            _logger.debug("JWT auth failed: Invalid Authorization header format. Expected 'Bearer <token>'")
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED)
         if not token:
             _logger.debug("JWT auth failed: Invalid Authorization header format. Expected 'Bearer <token>'")
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED)

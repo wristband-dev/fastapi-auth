@@ -13,10 +13,10 @@ authors = [
 ]
 requires-python = ">=3.11"
 dependencies = [
-    "cryptography>=46.0.6",
+    "cryptography>=50.0.0",
     "fastapi>=0.100.0",
-    "httpx>=0.24.0",
-    "wristband-python-jwt==0.1.2"
+    "httpx2>=2.17.1",
+    "wristband-python-jwt==0.2.0"
 ]
 keywords = [
     "api",
@@ -41,30 +41,30 @@ classifiers = [
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Operating System :: OS Independent",
     "Intended Audience :: Developers",
     "Topic :: Software Development :: Libraries :: Python Modules",
     "Topic :: Security",
-    "Development Status :: 4 - Beta",
+    "Development Status :: 5 - Production/Stable",
     "Framework :: FastAPI",
 ]
 
 [project.optional-dependencies]
 dev = [
     "setuptools>=61",
-    "pytest>=8.2.0",
+    "pytest>=9.0.3",
     "pytest-cov>=5.0.0,<6.0.0",
-    "pytest-httpx>=0.21.0",
     "pytest-asyncio>=0.21.0",
     "mypy>=1.10.0",
     "types-jsonschema",
     "flake8>=6.0.0,<7.0.0",
     "flake8-pyproject>=1.2.0",
-    "pip-audit>=2.0.0",
+    "pip-audit>=2.10.1",
     "bandit>=1.7.0",
     "build>=0.10.0",
-    "twine>=4.0.0",
-    "requests>=2.32.4",
+    "twine>=7.0.0",
     "black>=26.3.1",
     "isort>=5.12.0",
 ]
@@ -89,6 +89,12 @@ minversion = "8.0"
 addopts = "-ra -q --strict-markers --strict-config"
 testpaths = ["tests"]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+filterwarnings = [
+    # FastAPI's telemetry module imports opentelemetry._logs, deprecated in opentelemetry-api 1.46.0.
+    # Remove once FastAPI fixes it upstream: https://github.com/fastapi/fastapi/discussions/16870
+    "ignore:The opentelemetry._logs module is deprecated:DeprecationWarning:fastapi.telemetry._api",
+]
 
 [tool.flake8]
 max-line-length = 120

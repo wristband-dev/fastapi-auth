@@ -570,7 +570,7 @@ class TestConfigResolverDynamicConfigurations:
 
     @pytest.mark.asyncio
     async def test_app_auth_requests_enabled_unset_with_auto_config_disabled(self):
-        """Test that application_authorization_requests_enabled defaults to False when auto-config is disabled."""
+        """Test that application_authorization_requests_enabled defaults to True when auto-config is disabled."""
         config = AuthConfig(
             client_id="test_client",
             client_secret="test_secret",
@@ -579,9 +579,10 @@ class TestConfigResolverDynamicConfigurations:
             login_url="https://manual.com/login",
             redirect_uri="https://manual.com/callback",
         )
-        resolver = self._create_resolver(config, self._app_auth_sdk_config(True, None))
+        # SDK config says False, so a True result proves the default is used and the SDK config is ignored.
+        resolver = self._create_resolver(config, self._app_auth_sdk_config(False, None))
 
-        assert await resolver.get_application_authorization_requests_enabled() is False
+        assert await resolver.get_application_authorization_requests_enabled() is True
 
     def _tenant_sdk_config(self) -> SdkConfiguration:
         """Create an SdkConfiguration that uses tenant subdomains of sdk.example.com."""

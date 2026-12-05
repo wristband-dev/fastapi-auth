@@ -2,7 +2,7 @@
 
 from typing import Optional
 
-import httpx
+import httpx2
 import pytest
 from fastapi import Depends, FastAPI, Request, Response
 
@@ -63,15 +63,15 @@ def _create_app() -> FastAPI:
     return app
 
 
-async def _get(app: FastAPI, path: str, session_cookie: Optional[str] = None) -> httpx.Response:
+async def _get(app: FastAPI, path: str, session_cookie: Optional[str] = None) -> httpx2.Response:
     """Send a GET request to the app, with the given session cookie if provided."""
     cookies = {SESSION_COOKIE_NAME: session_cookie} if session_cookie else None
-    transport = httpx.ASGITransport(app=app)
-    async with httpx.AsyncClient(transport=transport, base_url="https://app.example.com", cookies=cookies) as client:
+    transport = httpx2.ASGITransport(app=app)
+    async with httpx2.AsyncClient(transport=transport, base_url="https://app.example.com", cookies=cookies) as client:
         return await client.get(path)
 
 
-def _assert_no_cache_headers(response: httpx.Response) -> None:
+def _assert_no_cache_headers(response: httpx2.Response) -> None:
     """Assert the response has exactly one no-cache value for each header."""
     assert response.headers.get_list("cache-control") == ["no-store"]
     assert response.headers.get_list("pragma") == ["no-cache"]

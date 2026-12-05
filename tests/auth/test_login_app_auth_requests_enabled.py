@@ -6,7 +6,7 @@ from urllib.parse import parse_qs, urlparse
 import pytest
 from fastapi import Response
 
-from tests.utilities import TEST_LOGIN_STATE_SECRET, create_mock_request
+from tests.utilities import TEST_LOGIN_STATE_SECRET, create_mock_request, parse_set_cookie_header
 from wristband.fastapi_auth.auth import WristbandAuth
 from wristband.fastapi_auth.models import AuthConfig, LoginConfig
 
@@ -68,7 +68,7 @@ def _deleted_login_cookies(response: Response) -> List[str]:
 
 def _cookie_value(set_cookie_header: str) -> str:
     """Extract the value from a set-cookie header."""
-    return set_cookie_header.split("=", 1)[1].split(";")[0]
+    return parse_set_cookie_header(set_cookie_header)[1]
 
 
 class TestLoginAppAuthRequestsFixedHost:
@@ -108,6 +108,7 @@ class TestLoginAppAuthRequestsFixedHost:
         response = await wristband_auth.login(create_mock_request(f"https://{ROOT_DOMAIN}/auth/login"), config)
 
         login_state = wristband_auth._decrypt_login_state(_cookie_value(_new_login_cookies(response)[0]))
+        assert login_state is not None, "Login state cookie could not be decrypted"
         assert login_state.return_url == "https://yourapp.io/dashboard"
         assert login_state.custom_state == {"plan": "pro"}
         assert login_state.redirect_uri == f"https://{ROOT_DOMAIN}/auth/callback"

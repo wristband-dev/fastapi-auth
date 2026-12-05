@@ -1,3 +1,4 @@
+from typing import Optional
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -20,7 +21,9 @@ VANITY_DOMAIN = "auth.example.com"
 INTERNAL_HOST = "internal:3000"
 
 
-def _subdomain_auth(trust_proxy_headers: bool) -> WristbandAuth:
+def _subdomain_auth(
+    trust_proxy_headers: bool, application_authorization_requests_enabled: Optional[bool] = None
+) -> WristbandAuth:
     """Create a WristbandAuth that uses tenant subdomains of ROOT_DOMAIN."""
     return WristbandAuth(
         AuthConfig(
@@ -32,6 +35,7 @@ def _subdomain_auth(trust_proxy_headers: bool) -> WristbandAuth:
             login_url=f"https://{{tenant_name}}.{ROOT_DOMAIN}/auth/login",
             redirect_uri=f"https://{{tenant_name}}.{ROOT_DOMAIN}/auth/callback",
             trust_proxy_headers=trust_proxy_headers,
+            application_authorization_requests_enabled=application_authorization_requests_enabled,
         )
     )
 
@@ -149,7 +153,9 @@ class TestTrustProxyHeadersAuthFlows:
     @pytest.mark.asyncio
     async def test_login_ignores_x_forwarded_host_when_trust_proxy_headers_false(self) -> None:
         """Test login() falls back to the app-level login page when the forwarded host isn't trusted."""
-        response = await _subdomain_auth(trust_proxy_headers=False).login(self._proxied_request("/auth/login"))
+        # The app-level login page is only used when application authorization requests are disabled.
+        wristband_auth = _subdomain_auth(trust_proxy_headers=False, application_authorization_requests_enabled=False)
+        response = await wristband_auth.login(self._proxied_request("/auth/login"))
 
         assert response.status_code == 302
         assert response.headers["location"] == f"https://{VANITY_DOMAIN}/login?client_id=test_client_id"

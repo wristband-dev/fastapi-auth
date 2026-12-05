@@ -263,9 +263,16 @@ class TestWristbandAuthLogout:
             patch.object(
                 self.wristband_auth._config_resolver, "get_parse_tenant_from_root_domain", new_callable=AsyncMock
             ) as mock_parse_tenant,
+            patch.object(
+                self.wristband_auth._config_resolver,
+                "get_application_authorization_requests_enabled",
+                new_callable=AsyncMock,
+            ) as mock_app_auth_requests,
             patch.object(self.wristband_auth._wristband_api, "revoke_refresh_token"),
         ):
 
+            # The custom login page is only used when application authorization requests are disabled.
+            mock_app_auth_requests.return_value = False
             mock_custom_url.return_value = custom_url
             mock_custom_domain.return_value = False
             mock_parse_tenant.return_value = ""

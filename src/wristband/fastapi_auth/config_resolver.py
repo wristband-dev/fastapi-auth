@@ -373,7 +373,7 @@ class ConfigResolver:
             return sdk_config.application_authorization_requests_enabled
 
         # 3. Default fallback
-        return False
+        return True
 
     async def get_fallback_login_url(self) -> str:
         """Get fallback login url."""

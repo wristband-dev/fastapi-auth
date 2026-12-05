@@ -3,6 +3,7 @@ from unittest.mock import Mock, patch
 import pytest
 from fastapi import Request, Response
 
+from tests.utilities import parse_set_cookie_header
 from wristband.fastapi_auth import CallbackData, SessionMiddleware, UserInfo
 from wristband.fastapi_auth.models import SameSiteOption
 from wristband.fastapi_auth.session import SessionManager
@@ -1835,7 +1836,7 @@ class TestKeyRotation:
         cookie_headers = [h[1].decode() for h in response.raw_headers if h[0] == b"set-cookie"]
         session_cookie_header = next((h for h in cookie_headers if "session=" in h), None)
         assert session_cookie_header is not None
-        encrypted = session_cookie_header.split(";")[0].split("=", 1)[1]
+        _, encrypted = parse_set_cookie_header(session_cookie_header)
 
         # Should decrypt with new key only
         new_encryptor = DataEncryptor(new_key)

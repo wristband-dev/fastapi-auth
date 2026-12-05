@@ -1,7 +1,8 @@
 import base64
+from typing import Optional
 from unittest.mock import Mock, patch
 
-import httpx
+import httpx2
 import pytest
 
 from wristband.fastapi_auth.client import WristbandApiClient
@@ -32,7 +33,7 @@ def test_client_initialization_success():
     assert "Content-Type" in client._json_headers
     assert client._json_headers["Content-Type"] == "application/json"
     assert client._json_headers["Accept"] == "application/json"
-    assert isinstance(client.client, httpx.AsyncClient)
+    assert isinstance(client.client, httpx2.AsyncClient)
 
 
 def test_client_initialization_empty_domain():
@@ -138,7 +139,7 @@ async def test_get_sdk_configuration_error():
     # Mock HTTP error
     mock_response = Mock()
     mock_response.status_code = 404
-    mock_response.raise_for_status.side_effect = httpx.HTTPStatusError(
+    mock_response.raise_for_status.side_effect = httpx2.HTTPStatusError(
         "404 Not Found", request=Mock(), response=mock_response
     )
 
@@ -366,7 +367,7 @@ async def test_get_userinfo_error():
     # Mock HTTP error
     mock_response = Mock()
     mock_response.status_code = 401
-    mock_response.raise_for_status.side_effect = httpx.HTTPStatusError(
+    mock_response.raise_for_status.side_effect = httpx2.HTTPStatusError(
         "401 Unauthorized", request=Mock(), response=mock_response
     )
 
@@ -624,14 +625,14 @@ async def test_error_response_parsing():
 ########################################
 
 
-def _mock_response(status_code: int, json_data: dict = None, text: str = "") -> Mock:
+def _mock_response(status_code: int, json_data: Optional[dict] = None, text: str = "") -> Mock:
     mock_response = Mock()
     mock_response.status_code = status_code
     if json_data is not None:
         mock_response.json.return_value = json_data
     mock_response.text = text
     if status_code >= 400:
-        mock_response.raise_for_status.side_effect = httpx.HTTPStatusError(
+        mock_response.raise_for_status.side_effect = httpx2.HTTPStatusError(
             f"{status_code} error", request=Mock(), response=mock_response
         )
     else:
@@ -891,7 +892,7 @@ async def test_validate_tenant_custom_domain_does_not_retry_on_4xx():
     mock_400 = _mock_response(400, {"message": "invalid_domain_name"})
 
     with patch.object(client.client, "post", return_value=mock_400) as mock_post:
-        with pytest.raises(httpx.HTTPStatusError):
+        with pytest.raises(httpx2.HTTPStatusError):
             await client.validate_tenant_custom_domain("not a real domain")
 
     assert mock_post.call_count == 1

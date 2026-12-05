@@ -64,8 +64,8 @@ Learn more about Wristband's authentication patterns:
 - [Prerequisites](#prerequisites)
 - [Installation](#installation)
 - [Usage](#usage)
-  - [1) Initialize the SDK](#1-initialize-the-sdk)
-  - [2) Set Up Session Middleware](#2-set-up-session-middleware)
+  - [1) Initialize the Auth SDK](#1-initialize-the-auth-sdk)
+  - [2) Set Up Session Management](#2-set-up-session-management)
   - [3) Add Auth Endpoints](#3-add-auth-endpoints)
     - [Register Auth Endpoints](#register-auth-endpoints)
     - [Login Endpoint](#login-endpoint)
@@ -74,6 +74,7 @@ Learn more about Wristband's authentication patterns:
     - [Session Endpoint](#session-endpoint)
     - [Token Endpoint (Optional)](#token-endpoint-optional)
   - [4) Protect Your API Routes](#4-protect-your-api-routes)
+    - [Set Up Authentication Dependency](#set-up-authentication-dependency)
   - [5) Use Your Access Token with APIs](#5-use-your-access-token-with-apis)
 - [Auth Configuration Options](#auth-configuration-options)
   - [WristbandAuth()](#wristbandauth)
@@ -104,6 +105,7 @@ Learn more about Wristband's authentication patterns:
     - [require_jwt_auth](#require_jwt_auth-create_jwt_auth_dependency)
   - [Multi-Strategy Authentication](#multi-strategy-authentication)
     - [require_auth](#require_auth-create_auth_dependency)
+  - [Auth Dependency Error Handling](#auth-dependency-error-handling)
 - [Debug Logging](#debug-logging)
 - [Related Wristband SDKs](#related-wristband-sdks)
 - [Demo Application](#wristband-multi-tenant-fastapi-demo-app)
@@ -158,13 +160,9 @@ pipenv install wristband-fastapi-auth
 
 ## Usage
 
-### 1) Initialize the SDK
+### 1) Initialize the Auth SDK
 
 Create an instance of the SDK to use across your project. This centralizes all authentication configuration and provides the core SDK instance across your FastAPI application.
-
-<br>
-
-#### SDK Instance
 
 Create a `WristbandAuth` instance in a central location (e.g., `src/auth/wristband.py`):
 
@@ -189,26 +187,7 @@ wristband_auth = WristbandAuth(auth_config)
 
 <br>
 
-#### Session Auth Dependency
-
-In the same file, you'll also create a reusable dependency for protecting authenticated routes in FastAPI.
-
-```python
-# src/auth/wristband.py (continued)
-
-# ...
-
-# Creates a dependency that validates sessions, handles CSRF protection (if enabled),
-# and automatically refreshes expired tokens.
-require_session_auth = wristband_auth.create_session_auth_dependency()
-
-# Export for use across your application
-__all__ = ["wristband_auth", "require_session_auth"]
-```
-
-<br>
-
-### 2) Set Up Session Middleware
+### 2) Set Up Session Management
 
 This SDK is unopinionated about session management after authentication. For convenience, we provide encrypted cookie-based sessions: a lightweight approach that requires no backend infrastructure like Redis or databases.
 
@@ -496,6 +475,25 @@ Once your auth endpoints are set up, you can use dependency injection to protect
 >
 > This SDK also supports JWT bearer tokens and multi-strategy authentication. For the full range of authentication options, see the [Auth Dependencies](#auth-dependencies) section.
 
+#### Set Up Authentication Dependency
+
+First, configure the auth dependency in your Wristband configuration file. At minimum, you'll need one for protecting your Session Endpoint (and optionally your Token Endpoint if you created it).
+
+```python
+# src/auth/wristband.py (continued)
+
+# ...
+
+# Creates a dependency that validates sessions, handles CSRF protection (if enabled),
+# and automatically refreshes expired tokens.
+require_session_auth = wristband_auth.create_session_auth_dependency()
+
+# Export for use across your application
+__all__ = ["wristband_auth", "require_session_auth"]
+```
+
+Then apply the dependency to your protected routes:
+
 ```python
 # Example Usage
 from fastapi import APIRouter, Depends
@@ -552,7 +550,7 @@ When using session-based authentication, the access token is stored in the sessi
 
 ```python
 # src/routes/example_routes.py
-import httpx
+import httpx2
 from fastapi import APIRouter, Depends, HTTPException, status
 from wristband.fastapi_auth import Session
 from auth.wristband import require_session_auth
@@ -568,7 +566,7 @@ async def create_order(
         db.save(order_data)
         
         # Pass your access token to downstream API
-        async with httpx.AsyncClient() as client:
+        async with httpx2.AsyncClient() as client:
             await client.post(
                 "https://api.example.com/email-receipt",
                 json=order_data,
@@ -592,7 +590,7 @@ When using JWT authentication, both the raw JWT string as well as the decoded JW
 
 ```python
 # src/routes/example_routes.py
-import httpx
+import httpx2
 from fastapi import APIRouter, Depends, HTTPException, status
 from wristband.fastapi_auth import JWTAuthResult
 from auth.wristband import require_jwt_auth
@@ -608,7 +606,7 @@ async def create_order(
         db.save(order_data)
         
         # Pass your access token to downstream API
-        async with httpx.AsyncClient() as client:
+        async with httpx2.AsyncClient() as client:
             await client.post(
                 "https://api.example.com/email-receipt",
                 json=order_data,
@@ -638,7 +636,7 @@ def __init__(self, auth_config: AuthConfig) -> None:
 
 | AuthConfig Field | Type | Required | Auto-Configurable | Description |
 | ---------------- | ---- | -------- | ----------------- | ----------- |
-| application_authorization_requests_enabled | Optional[bool] | No | Yes | Flag indicating whether application-level authorization requests are enabled. When auto-configured, this follows the setting on your Application in the Wristband Dashboard, which is enabled by default. When auto-configure is disabled and no value is provided, it defaults to `False`. This setting applies when a user lands on your Login Endpoint with an Application-Level domain that has no tenant information (e.g. `https://yourapp.io/auth/login`), and the SDK is unable to resolve that into a Tenant-Level domain. When `True`, `login()` redirects to a Wristband Authorize Endpoint URL using the Application-Level domain. This starts the authorization code flow and creates a Login State Cookie, and Wristband completes tenant discovery as part of that flow. When `False`, `login()` redirects to the Application-Level Login (Tenant Discovery) Page URL, and no authorization request is started yet. See [Application-Level Authorization Requests](#application-level-authorization-requests). |
+| application_authorization_requests_enabled | Optional[bool] | No | Yes | Flag indicating whether application-level authorization requests are enabled. Defaults to `True`. This setting applies when a user lands on your Login Endpoint with an Application-Level domain that has no tenant information (e.g. `https://yourapp.io/auth/login`), and the SDK is unable to resolve that into a Tenant-Level domain. When `True`, `login()` redirects to a Wristband Authorize Endpoint URL using the Application-Level domain. This starts the authorization code flow and creates a Login State Cookie, and Wristband completes tenant discovery as part of that flow. When `False`, `login()` redirects to the Application-Level Login (Tenant Discovery) Page URL, and no authorization request is started yet. See [Application-Level Authorization Requests](#application-level-authorization-requests). |
 | auto_configure_enabled | bool | No | _N/A_ | Flag that tells the SDK to automatically set some of the SDK configuration values by calling to Wristband's SDK Auto-Configuration Endpoint. Any manually provided configurations will take precedence over the configs returned from the endpoint. Auto-configure is enabled by default. When disabled, if manual configurations are not provided, then an error will be thrown. |
 | client_id | str | Yes | No | The ID of the Wristband client. |
 | client_secret | str | Yes | No | The client's secret. |
@@ -786,7 +784,7 @@ If none of these resolve a Tenant-Level domain, what happens next depends on you
 
 Wristband accepts OIDC authorization requests through tenant vanity domains (e.g. `https://tenantA-yourapp-yourcompany.us.wristband.dev/api/v1/oauth2/authorize`) and, when Application-Level Authorization Requests are enabled, through your application's vanity domain as well (e.g. `https://yourapp-yourcompany.us.wristband.dev/api/v1/oauth2/authorize`). This gives your application one fixed, static Authorization Endpoint URL, which some third-party platforms and SDKs (e.g. Supabase) require because they can't accommodate dynamic, per-tenant URLs.
 
-This is enabled by default on your Application in the Wristband Dashboard, and the SDK picks up that setting through auto-configuration of the `application_authorization_requests_enabled` config. If auto-configure is disabled, set `application_authorization_requests_enabled` explicitly, since it defaults to `False` in that case. In the SDK, it only changes behavior in the one case where `login()` cannot resolve a Tenant-Level domain from the request, such as when a user lands on your Login Endpoint at your application's domain without any tenant information. Instead of redirecting to the Application-Level Login (Tenant Discovery) Page URL, `login()` redirects to a Wristband Authorize Endpoint URL that uses your application's vanity domain, and Wristband handles tenant discovery as part of that same authorization flow.
+This is enabled by default on your Application in the Wristband Dashboard, and the SDK picks up that setting through auto-configuration of the `application_authorization_requests_enabled` config. In the SDK, it only changes behavior in the one case where `login()` cannot resolve a Tenant-Level domain from the request, such as when a user lands on your Login Endpoint at your application's domain without any tenant information. Instead of redirecting to the Application-Level Login (Tenant Discovery) Page URL, `login()` redirects to a Wristband Authorize Endpoint URL that uses your application's vanity domain, and Wristband handles tenant discovery as part of that same authorization flow.
 
 To disable this behavior, set `application_authorization_requests_enabled` to `False`. When a Tenant-Level domain cannot be resolved, `login()` will then redirect to the Application-Level Login (Tenant Discovery) Page URL instead, where the user identifies their tenant before being sent back to your Login Endpoint to start a Tenant-Level authorization request.
 
@@ -963,7 +961,7 @@ response: Response = await wristband_auth.login(
 GET https://customer01.yourapp.io/auth/login?return_url=https://customer01.yourapp.io/settings/profile
 ```
 
-The return URL is stored in the Login State Cookie, and it is available to you in your Callback Endpoint after the SDK's `callback()` method is done executing. You can choose to send users to that return URL (if necessary). The Login Config takes precedence over the query parameter in the event a value is provided for both. Return URLs are kept in the Login State Cookie at any length. When the SDK redirects to the Application-Level Login (Tenant Discovery) Page, the return URL is also passed in that page's `state` query parameter, which Wristband limits to 512 characters. A return URL longer than 512 characters is left out of that `state` parameter, and the login flow continues without it.
+The return URL is stored in the Login State Cookie, and it is available to you in your Callback Endpoint after the SDK's `callback()` method is done executing. You can choose to send users to that return URL (if necessary). The Login Config takes precedence over the query parameter in the event a value is provided for both.
 
 Because anyone can put a `return_url` in a link to your Login Endpoint, `callback()` validates the return URL before returning it, to prevent open redirects. A relative URL (e.g. `/settings/profile`) is resolved against the callback request. An absolute URL is only kept if it uses the same protocol as the callback request and its hostname is either the hostname that served the callback request or your application's root domain. When Application-Level authorization requests are enabled with tenant subdomains, a return URL on your root domain is rewritten to the tenant's subdomain (e.g. `https://yourapp.io/settings` becomes `https://tenantA.yourapp.io/settings`). A return URL that fails validation is dropped, and `return_url` is `None` in the callback data. If your application runs behind a reverse proxy, see the `trust_proxy_headers` config in [Auth Configuration Options](#auth-configuration-options).
 
@@ -971,7 +969,7 @@ Because anyone can put a `return_url` in a link to your Login Endpoint, `callbac
 
 When the `login()` method cannot resolve a Tenant-Level domain from the request (via subdomain, query parameters, or defaults), what happens next depends on your `application_authorization_requests_enabled` configuration:
 
-- **Enabled:** The SDK redirects to a Wristband Authorize Endpoint URL, and the return URL is preserved as part of the Login State Cookie for that request, the same way it is for a resolvable Tenant-Level login. No additional propagation step through a Tenant Discovery Page is required.
+- **Enabled (default):** The SDK redirects to a Wristband Authorize Endpoint URL, and the return URL is preserved as part of the Login State Cookie for that request, the same way it is for a resolvable Tenant-Level login. No additional propagation step through a Tenant Discovery Page is required.
 - **Disabled:** The SDK redirects to the `custom_application_login_page_url` if one is set, or to the Application-Level Login (Tenant Discovery) Page URL otherwise. Any return URL is passed along in the `state` query parameter of that redirect. After the user completes Tenant Discovery, Wristband redirects back to your Login Endpoint with the same `state` query parameter. To preserve the return URL, read it from `state` and pass it to `login()` through `LoginConfig`:
 
 ```python
@@ -981,6 +979,9 @@ async def login(request: Request) -> Response:
     return_url = request.query_params.get("state")
     return await wristband_auth.login(request, LoginConfig(return_url=return_url))
 ```
+
+> [!NOTE]
+> The `state` query parameter is limited to 512 characters. If the return URL is longer than that, it is dropped and the login flow continues without it.
 
 <br>
 
@@ -1770,6 +1771,50 @@ This dual-cookie approach ensures:
 - The CSRF cookie must be read by your frontend and sent in request headers (client-side participation)
 - An attacker cannot forge requests because they cannot read cookies from your domain due to the browser's Same-Origin Policy
 
+#### Enabling CSRF Protection
+
+To enable CSRF protection, set `enable_csrf_protection=True` on the `SessionMiddleware` and use the `require_session_auth` dependency (or the `AuthStrategy.SESSION` strategy with `require_auth`) on your protected routes:
+
+```python
+# src/main.py
+
+# ...
+
+# Enable CSRF in the session middleware configuration
+app.add_middleware(
+    SessionMiddleware,
+    secret_key="<your-secret>",
+    enable_csrf_protection=True,  # <-- Enable CSRF protection
+)
+```
+
+```python
+# src/auth/wristband.py
+
+# ...
+
+require_session_auth = wristband_auth.create_session_auth_dependency(
+    csrf_header_name="X-CSRF-TOKEN",  # Optional: Set custom CSRF header name to validate against
+)
+```
+
+When `enable_csrf_protection` is `True` on the `SessionMiddleware` and you use the `require_session_auth` dependency created by `wristband_auth.create_session_auth_dependency()` (or the `AuthStrategy.SESSION` strategy with the dependency created by `wristband_auth.create_auth_dependency()`), CSRF validation happens automatically on every request. There is no separate setting on the dependencies. If CSRF validation fails, an `HTTPException` with 403 Forbidden status is raised. Tokens are compared in constant time.
+
+> [!NOTE]
+> CSRF validation is primarily for state-changing operations (POST, PUT, DELETE). GET requests can use `require_session_auth` for authentication without CSRF concerns, though the CSRF token will still be validated if present in the request headers.
+
+```python
+# CSRF is validated automatically when using require_session_auth
+@router.post("/api/v1/data")
+async def update_data(session: Session = Depends(require_session_auth)):
+    # By the time your handler runs, CSRF has been validated
+    session.data = "new_data"
+    session.save()
+    return {"status": "success"}
+```
+
+<br>
+
 #### Frontend Implementation
 
 Your frontend must read the CSRF token from the CSRF cookie and include it in a CSRF header (i.e., `X-CSRF-TOKEN`) for all state-changing requests. For example:
@@ -1790,25 +1835,6 @@ fetch('/api/protected-endpoint', {
   },
   body: JSON.stringify({ data: 'example' })
 });
-```
-
-<br>
-
-#### Automatic Validation
-
-When `enable_csrf_protection` is `True` on the `SessionMiddleware` and you use the `require_session_auth` dependency created by `wristband_auth.create_session_auth_dependency()` (or the `AuthStrategy.SESSION` strategy with the dependency created by `wristband_auth.create_auth_dependency()`), CSRF validation happens automatically on every request. There is no separate setting on the dependencies. If CSRF validation fails, an `HTTPException` with 403 Forbidden status is raised. Tokens are compared in constant time.
-
-> [!NOTE]
-> CSRF validation is primarily for state-changing operations (POST, PUT, DELETE). GET requests can use `require_session_auth` for authentication without CSRF concerns, though the CSRF token will still be validated if present in the request headers.
-
-```python
-# CSRF is validated automatically when using require_session_auth
-@router.post("/api/v1/data")
-async def update_data(session: Session = Depends(require_session_auth)):
-    # By the time your handler runs, CSRF has been validated
-    session.data = "new_data"
-    session.save()
-    return {"status": "success"}
 ```
 
 <br>
@@ -1922,40 +1948,6 @@ The `require_session_auth` dependency can raise an exception for the following s
 | RuntimeError | If `SessionMiddleware` is not registered in the application. |
 | HTTPException (401) | If the session is not authenticated or token refresh fails. |
 | HTTPException (403) | If CSRF token validation fails |
-
-Your frontend should treat 401 and 403 responses as signals that the user must re-authenticate before continuing.
-
-**Handling Auth Errors in Your Frontend:**
-```typescript
-async function makeAuthenticatedRequest(url: string, options: RequestInit = {}) {
-  try {
-    const response = await fetch(url, {
-      ...options,
-      credentials: 'include', // Include cookies
-      headers: {
-        'X-CSRF-TOKEN': getCsrfToken(), // Your function to read CSRF cookie
-        ...options.headers,
-      },
-    });
-
-    // Handle authentication errors
-    if (response.status === 401 || response.status === 403) {
-      // Redirect to login - user needs to re-authenticate
-      window.location.href = '/api/auth/login';
-      return;
-    }
-
-    if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`);
-    }
-
-    return await response.json();
-  } catch (error) {
-    console.error('Request failed:', error);
-    throw error;
-  }
-}
-```
 
 <br>
 
@@ -2224,6 +2216,51 @@ The `require_auth` dependency can raise exceptions for the following scenarios:
 | `RuntimeError` | If `SessionMiddleware` is not registered (when using `AuthStrategy.SESSION`). |
 | `HTTPException (401)` | If the first credential present fails authentication or token refresh, or if the request carries no credential for any strategy. |
 | `HTTPException (403)` | If CSRF validation fails (when using `AuthStrategy.SESSION` with `enable_csrf_protection=True` on the `SessionMiddleware`). |
+
+<br>
+
+### Auth Dependency Error Handling
+
+The auth dependencies automatically handle authentication failures by raising an `HTTPException`:
+
+- **401 Unauthorized** - Either no valid session found (`SESSION` strategy only), no valid JWT found (`JWT` strategy only), or token refresh failed (`SESSION` strategy only)
+- **403 Forbidden** - CSRF validation failed (`SESSION` strategy only, if CSRF enabled)
+- **500 Internal Server Error** - Unexpected error during authentication, such as `SessionMiddleware` not being registered
+
+FastAPI returns its default error body for these responses (e.g. `{"detail": "Unauthorized"}`).
+
+Your frontend should treat 401 and 403 responses as signals that the user must re-authenticate:
+
+```typescript
+async function makeAuthenticatedRequest(url: string, options: RequestInit = {}) {
+  try {
+    const response = await fetch(url, {
+      ...options,
+      credentials: 'include', // Include cookies
+      headers: {
+        'X-CSRF-TOKEN': getCsrfToken(), // Your function to read CSRF cookie
+        ...options.headers,
+      },
+    });
+
+    // Handle authentication errors
+    if (response.status === 401 || response.status === 403) {
+      // Redirect to login - user needs to re-authenticate
+      window.location.href = '/api/auth/login';
+      return;
+    }
+
+    if (!response.ok) {
+      throw new Error(`HTTP error! status: ${response.status}`);
+    }
+
+    return await response.json();
+  } catch (error) {
+    console.error('Request failed:', error);
+    throw error;
+  }
+}
+```
 
 <br>
 

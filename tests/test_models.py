@@ -276,7 +276,7 @@ def test_sdk_configuration_from_api_response_app_level_auth_fields_missing():
 
     config = SdkConfiguration.from_api_response(api_response)
 
-    assert config.application_authorization_requests_enabled is False
+    assert config.application_authorization_requests_enabled is True
     assert config.fallback_login_url is None
 
 

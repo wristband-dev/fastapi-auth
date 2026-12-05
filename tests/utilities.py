@@ -4,6 +4,7 @@ Provides helper functions for common test scenarios and assertions.
 """
 
 from datetime import datetime, timezone
+from http.cookies import SimpleCookie
 from typing import Dict, List, Optional, Tuple
 from unittest.mock import Mock
 from urllib.parse import ParseResult, parse_qs, urlparse
@@ -122,6 +123,29 @@ def assert_redirect_no_cache(response: Response, expected_url: str) -> Tuple[Par
     return parsed_url, query_params
 
 
+def parse_set_cookie_header(set_cookie_header: str) -> Tuple[str, str]:
+    """
+    Parse a Set-Cookie header into its cookie name and value, the same way a browser reads it.
+
+    Python quotes cookie values that contain "=" (e.g. base64 padding at the end of a Fernet token).
+    SimpleCookie strips those quotes, so the value matches what the SDK reads from request.cookies.
+
+    Args:
+        set_cookie_header: A single Set-Cookie header value
+
+    Returns:
+        Tuple of (cookie_name, cookie_value)
+
+    Raises:
+        AssertionError: If the header doesn't contain exactly one cookie
+    """
+    cookie: SimpleCookie = SimpleCookie()
+    cookie.load(set_cookie_header)
+    assert len(cookie) == 1, f"Invalid cookie format: {set_cookie_header}"
+    morsel = next(iter(cookie.values()))
+    return morsel.key, morsel.value
+
+
 def assert_single_login_cookie_valid(response: Response) -> Tuple[str, str]:
     """
     Assert that response contains exactly one valid login cookie.
@@ -159,12 +183,7 @@ def assert_single_login_cookie_valid(response: Response) -> Tuple[str, str]:
 
     # Parse the cookie to extract name and value
     # Format: "login#state#timestamp=value; attributes..."
-    cookie_parts = set_cookie_header.split("=", 1)
-    assert len(cookie_parts) == 2, "Invalid cookie format"
-
-    cookie_name = cookie_parts[0]
-    cookie_value_and_attrs = cookie_parts[1]
-    cookie_value = cookie_value_and_attrs.split(";")[0]  # Remove attributes
+    cookie_name, cookie_value = parse_set_cookie_header(set_cookie_header)
 
     # Validate cookie name structure
     parts = cookie_name.split("#")
