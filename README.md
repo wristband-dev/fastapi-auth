@@ -1798,7 +1798,7 @@ require_session_auth = wristband_auth.create_session_auth_dependency(
 )
 ```
 
-When `enable_csrf_protection` is `True` on the `SessionMiddleware` and you use the `require_session_auth` dependency created by `wristband_auth.create_session_auth_dependency()` (or the `AuthStrategy.SESSION` strategy with the dependency created by `wristband_auth.create_auth_dependency()`), CSRF validation happens automatically on every request. There is no separate setting on the dependencies. If CSRF validation fails, an `HTTPException` with 403 Forbidden status is raised. Tokens are compared in constant time.
+When `enable_csrf_protection` is `True` on the `SessionMiddleware` and you use the `require_session_auth` dependency created by `wristband_auth.create_session_auth_dependency()` (or the `AuthStrategy.SESSION` strategy with the dependency created by `wristband_auth.create_auth_dependency()`), CSRF validation happens automatically on every request. There is no separate on/off setting on the dependencies. If CSRF validation fails, an `HTTPException` with 403 Forbidden status is raised. Tokens are compared in constant time.
 
 > [!NOTE]
 > CSRF validation is primarily for state-changing operations (POST, PUT, DELETE). GET requests can use `require_session_auth` for authentication without CSRF concerns, though the CSRF token will still be validated if present in the request headers.

@@ -39,7 +39,7 @@
   - [Dependency Changes](#dependency-changes)
   - [Tenant Domain URL Placeholder Removed](#tenant-domain-url-placeholder-removed)
   - [Application-Level Authorization Requests](#application-level-authorization-requests)
-  - [parse_tenant_from_root_domain and fallback_login_url Configs Removed](#parse_tenant_from_root_domain-and-fallback_login_url-configs-removed)
+  - [parse_tenant_from_root_domain Config Removed](#parse_tenant_from_root_domain-config-removed)
   - [callback() Changes](#callback-changes)
   - [Return URL Validation in callback()](#return-url-validation-in-callback)
   - [CSRF Protection Is Configured Only on SessionMiddleware](#csrf-protection-is-configured-only-on-sessionmiddleware)
@@ -65,7 +65,7 @@ Version 3.0 is a major release that:
 - ✅ Moves from `httpx` to `httpx2`, and updates `wristband-python-jwt` to 0.2.0 and `cryptography` to 50.0.0
 - ✅ Removes the deprecated `{tenant_domain}` URL placeholder
 - ✅ Adds application-level authorization requests, controlled by the new `application_authorization_requests_enabled` config
-- ✅ Removes the `parse_tenant_from_root_domain` and `fallback_login_url` configs, which are now derived from `login_url`
+- ✅ Removes the `parse_tenant_from_root_domain` config, which is now derived from `login_url`
 - ✅ Replaces `create_callback_response()` with a redirect response returned directly by `callback()`
 - ✅ Validates the return URL in `callback()` to prevent open redirects
 - ✅ Adds the `trust_proxy_headers` config for applications running behind a reverse proxy
@@ -193,12 +193,11 @@ See [Application-Level Authorization Requests](../../README.md#application-level
 
 <br>
 
-### parse_tenant_from_root_domain and fallback_login_url Configs Removed
+### parse_tenant_from_root_domain Config Removed
 
-The `parse_tenant_from_root_domain` and `fallback_login_url` configs have been removed from `AuthConfig`. Tenant subdomain parsing is now enabled whenever `login_url` contains the `{tenant_name}` placeholder, and the SDK derives both values from `login_url` by removing the `{tenant_name}` subdomain:
+The `parse_tenant_from_root_domain` config has been removed from `AuthConfig`. Tenant subdomain parsing is now enabled whenever `login_url` contains the `{tenant_name}` placeholder, and the SDK determines the root domain from `login_url` by removing the `{tenant_name}` subdomain (e.g. `https://{tenant_name}.yourapp.com/auth/login` gives a root domain of `yourapp.com`).
 
-- The root domain for parsing tenant subdomains (e.g. `https://{tenant_name}.yourapp.com/auth/login` gives a root domain of `yourapp.com`)
-- The non-tenant-specific Login Endpoint URL that `logout()` redirects to when the tenant can't be resolved and application-level authorization requests are enabled (e.g. `https://{tenant_name}.yourapp.com/auth/login` gives `https://yourapp.com/auth/login`)
+In v2.x, `parse_tenant_from_root_domain` and the `{tenant_name}` placeholder always had to be used together, so the migration is to delete the config.
 
 **v2.x:**
 ```python
@@ -207,8 +206,6 @@ auth_config = AuthConfig(
     login_url="https://{tenant_name}.yourapp.com/auth/login",
     redirect_uri="https://{tenant_name}.yourapp.com/auth/callback",
 -   parse_tenant_from_root_domain="yourapp.com",
-    application_authorization_requests_enabled=True,
--   fallback_login_url="https://yourapp.com/auth/login",
 )
 ```
 
@@ -218,20 +215,18 @@ auth_config = AuthConfig(
     # ... other config
     login_url="https://{tenant_name}.yourapp.com/auth/login",
     redirect_uri="https://{tenant_name}.yourapp.com/auth/callback",
-    application_authorization_requests_enabled=True,
 )
 ```
 
 **Key Changes:**
-- Remove `parse_tenant_from_root_domain` and `fallback_login_url` from your SDK config
-- If your app relies on auto-configuration and never set either value, no change is needed
-- If you previously set a `fallback_login_url` that differs from your `login_url` with the `{tenant_name}` subdomain removed, `logout()` now redirects to the derived URL instead
+- Remove `parse_tenant_from_root_domain` from your SDK config
+- If your app relies on auto-configuration and never set it, no change is needed
 
 > **⚠️ Important:**
 >
 > The `{tenant_name}` placeholder must appear exactly once in `login_url` and `redirect_uri`, as the leftmost part of the hostname. Either both URLs contain the placeholder or neither does.
 >
-> `AuthConfig` ignores unknown fields, so passing `parse_tenant_from_root_domain` or `fallback_login_url` does not raise an error. Remove them anyway, since they no longer have any effect.
+> `AuthConfig` ignores unknown fields, so passing `parse_tenant_from_root_domain` does not raise an error. Remove it anyway, since it no longer has any effect.
 
 <br>
 

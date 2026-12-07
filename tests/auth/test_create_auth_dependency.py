@@ -56,19 +56,19 @@ class TestCreateAuthDependency:
         return request
 
     @pytest.fixture
-    def session_only_request(self, mock_request: Request) -> Request:
+    def session_only_request(self, mock_request: Mock) -> Request:
         """A request that carries only a session cookie"""
         mock_request.headers = {}
         return mock_request
 
     @pytest.fixture
-    def jwt_only_request(self, mock_request: Request) -> Request:
+    def jwt_only_request(self, mock_request: Mock) -> Request:
         """A request that carries only an Authorization header"""
         mock_request.cookies = {}
         return mock_request
 
     @pytest.fixture
-    def no_credential_request(self, mock_request: Request) -> Request:
+    def no_credential_request(self, mock_request: Mock) -> Request:
         """A request that carries neither a session cookie nor an Authorization header"""
         mock_request.headers = {}
         mock_request.cookies = {}
@@ -363,7 +363,7 @@ class TestCreateAuthDependency:
 
     @pytest.mark.asyncio
     async def test_session_strategy_raises_runtime_error_without_session_middleware(
-        self, wristband_auth: WristbandAuth, mock_request: Request
+        self, wristband_auth: WristbandAuth, mock_request: Mock
     ) -> None:
         """Test that SESSION raises a RuntimeError when SessionMiddleware is not registered"""
         mock_request.state = Mock(spec=[])

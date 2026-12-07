@@ -86,6 +86,25 @@ class TestCreateJwtAuthDependency:
         assert exc_info.value.status_code == status.HTTP_401_UNAUTHORIZED
 
     @pytest.mark.asyncio
+    async def test_logs_debug_when_bearer_token_extraction_raises(self, wristband_auth: WristbandAuth) -> None:
+        """Test that a debug log is written when python-jwt rejects the Authorization header format"""
+        request = Mock(spec=Request)
+        request.method = "GET"
+        request.url = Mock()
+        request.url.path = "/api/protected"
+        request.headers = {"authorization": "Basic abc123"}
+
+        with patch("wristband.fastapi_auth.auth._logger") as mock_logger:
+            dependency = wristband_auth.create_jwt_auth_dependency()
+
+            with pytest.raises(HTTPException) as exc_info:
+                await dependency(request)
+
+        assert exc_info.value.status_code == status.HTTP_401_UNAUTHORIZED
+        debug_calls = [call[0][0] for call in mock_logger.debug.call_args_list]
+        assert any("Invalid Authorization header format" in msg for msg in debug_calls)
+
+    @pytest.mark.asyncio
     async def test_raises_401_when_authorization_header_missing(self, wristband_auth: WristbandAuth) -> None:
         """Test that 401 is raised when Authorization header is missing"""
         request = Mock(spec=Request)
