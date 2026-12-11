@@ -4,6 +4,7 @@ Wristband provides enterprise-ready auth that is secure by default, truly multi-
 
 - Website: [Wristband Website](https://wristband.dev)
 - Documentation: [Wristband Docs](https://docs.wristband.dev/)
+- LLMs.txt: [Wristband LLMs.txt](https://docs.wristband.dev/llms.txt)
 
 For detailed setup instructions and usage guidelines, visit the project's GitHub repository.
 

@@ -1,7 +1,7 @@
 import base64
 from typing import Optional, Tuple
 
-import httpx
+import httpx2
 
 from .exceptions import InvalidGrantError, WristbandError
 from .models import RawUserInfo, SdkConfiguration, UserInfo, ValidateTenantCustomDomainResponse, WristbandTokenResponse
@@ -9,7 +9,7 @@ from .retry import with_retry
 from .utils import map_userinfo_claims
 
 
-def _parse_error_body(response: httpx.Response) -> Tuple[str, Optional[str]]:
+def _parse_error_body(response: httpx2.Response) -> Tuple[str, Optional[str]]:
     """
     Safely extracts an OAuth-style error code and description from an error response body.
 
@@ -52,7 +52,7 @@ class WristbandApiClient:
             "Accept": "application/json",
         }
 
-        self.client = httpx.AsyncClient()
+        self.client = httpx2.AsyncClient()
 
     async def get_sdk_configuration(self) -> SdkConfiguration:
         """
@@ -67,8 +67,8 @@ class WristbandApiClient:
             WristbandError: If the request fails or returns an error response.
         """
 
-        async def _do_request() -> httpx.Response:
-            response: httpx.Response = await self.client.get(
+        async def _do_request() -> httpx2.Response:
+            response: httpx2.Response = await self.client.get(
                 f"{self._base_url}/clients/{self.client_id}/sdk-configuration",
                 headers=self._json_headers,
             )
@@ -93,8 +93,8 @@ class WristbandApiClient:
         if not code_verifier or not code_verifier.strip():
             raise ValueError("Code verifier is required")
 
-        async def _do_request() -> httpx.Response:
-            response: httpx.Response = await self.client.post(
+        async def _do_request() -> httpx2.Response:
+            response: httpx2.Response = await self.client.post(
                 self._base_url + "/oauth2/token",
                 headers=self._basic_auth_headers,
                 data={
@@ -110,7 +110,7 @@ class WristbandApiClient:
 
         try:
             response = await with_retry(_do_request)
-        except httpx.HTTPStatusError as e:
+        except httpx2.HTTPStatusError as e:
             # Retries were exhausted on a persistent 5xx -- fall through to the same
             # error-body handling used for any other non-200 response.
             response = e.response
@@ -128,8 +128,8 @@ class WristbandApiClient:
         Automatically retries on transient failures (5xx responses, network errors).
         """
 
-        async def _do_request() -> httpx.Response:
-            response: httpx.Response = await self.client.get(
+        async def _do_request() -> httpx2.Response:
+            response: httpx2.Response = await self.client.get(
                 self._base_url + "/oauth2/userinfo", headers={"Authorization": f"Bearer {access_token}"}
             )
             response.raise_for_status()
@@ -149,8 +149,8 @@ class WristbandApiClient:
         4xx errors (including invalid_grant) are never retried.
         """
 
-        async def _do_request() -> httpx.Response:
-            response: httpx.Response = await self.client.post(
+        async def _do_request() -> httpx2.Response:
+            response: httpx2.Response = await self.client.post(
                 self._base_url + "/oauth2/token",
                 headers=self._basic_auth_headers,
                 data={"grant_type": "refresh_token", "refresh_token": refresh_token},
@@ -161,7 +161,7 @@ class WristbandApiClient:
 
         try:
             response = await with_retry(_do_request)
-        except httpx.HTTPStatusError as e:
+        except httpx2.HTTPStatusError as e:
             response = e.response
 
         if response.status_code != 200:
@@ -180,8 +180,8 @@ class WristbandApiClient:
         mapped to a specific exception type.
         """
 
-        async def _do_request() -> httpx.Response:
-            response: httpx.Response = await self.client.post(
+        async def _do_request() -> httpx2.Response:
+            response: httpx2.Response = await self.client.post(
                 self._base_url + "/oauth2/revoke",
                 headers=self._basic_auth_headers,
                 data={"token": refresh_token},
@@ -210,8 +210,8 @@ class WristbandApiClient:
         if not tenant_custom_domain or not tenant_custom_domain.strip():
             raise ValueError("Tenant custom domain is required")
 
-        async def _do_request() -> httpx.Response:
-            response: httpx.Response = await self.client.post(
+        async def _do_request() -> httpx2.Response:
+            response: httpx2.Response = await self.client.post(
                 self._base_url + "/custom-domains/validate",
                 headers=self._json_headers,
                 json={"tenantCustomDomain": tenant_custom_domain},

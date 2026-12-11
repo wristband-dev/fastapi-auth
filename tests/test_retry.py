@@ -1,7 +1,7 @@
 import time
 from unittest.mock import AsyncMock
 
-import httpx
+import httpx2
 import pytest
 
 from wristband.fastapi_auth.exceptions import WristbandError
@@ -13,9 +13,9 @@ from wristband.fastapi_auth.retry import (
 )
 
 
-def _http_status_error(status_code: int) -> httpx.HTTPStatusError:
-    response = httpx.Response(status_code, request=httpx.Request("GET", "https://example.com"))
-    return httpx.HTTPStatusError(f"{status_code} error", request=response.request, response=response)
+def _http_status_error(status_code: int) -> httpx2.HTTPStatusError:
+    response = httpx2.Response(status_code, request=httpx2.Request("GET", "https://example.com"))
+    return httpx2.HTTPStatusError(f"{status_code} error", request=response.request, response=response)
 
 
 @pytest.mark.asyncio
@@ -40,7 +40,7 @@ async def test_retries_on_a_5xx_http_status_error_and_eventually_succeeds():
 
 @pytest.mark.asyncio
 async def test_retries_on_a_network_error_and_eventually_succeeds():
-    fn = AsyncMock(side_effect=[httpx.ConnectError("Network failure"), "result"])
+    fn = AsyncMock(side_effect=[httpx2.ConnectError("Network failure"), "result"])
 
     result = await with_retry(fn)
 
@@ -63,7 +63,7 @@ async def test_does_not_retry_on_a_4xx_http_status_error():
     error = _http_status_error(400)
     fn = AsyncMock(side_effect=error)
 
-    with pytest.raises(httpx.HTTPStatusError):
+    with pytest.raises(httpx2.HTTPStatusError):
         await with_retry(fn)
 
     assert fn.call_count == 1
@@ -74,7 +74,7 @@ async def test_does_not_retry_on_a_404_http_status_error():
     error = _http_status_error(404)
     fn = AsyncMock(side_effect=error)
 
-    with pytest.raises(httpx.HTTPStatusError):
+    with pytest.raises(httpx2.HTTPStatusError):
         await with_retry(fn)
 
     assert fn.call_count == 1
@@ -96,7 +96,7 @@ async def test_exhausts_retries_and_raises_the_last_error_on_persistent_5xx_fail
     final_error = _http_status_error(500)
     fn = AsyncMock(side_effect=final_error)
 
-    with pytest.raises(httpx.HTTPStatusError):
+    with pytest.raises(httpx2.HTTPStatusError):
         await with_retry(fn)
 
     assert fn.call_count == MAX_API_RETRY_ATTEMPTS
@@ -104,10 +104,10 @@ async def test_exhausts_retries_and_raises_the_last_error_on_persistent_5xx_fail
 
 @pytest.mark.asyncio
 async def test_exhausts_retries_and_raises_the_last_error_on_persistent_network_failures():
-    final_error = httpx.ConnectError("Persistent network failure")
+    final_error = httpx2.ConnectError("Persistent network failure")
     fn = AsyncMock(side_effect=final_error)
 
-    with pytest.raises(httpx.ConnectError):
+    with pytest.raises(httpx2.ConnectError):
         await with_retry(fn)
 
     assert fn.call_count == MAX_API_RETRY_ATTEMPTS
@@ -129,7 +129,7 @@ async def test_does_not_wait_after_a_non_retryable_error():
     fn = AsyncMock(side_effect=_http_status_error(400))
 
     start_time = time.monotonic()
-    with pytest.raises(httpx.HTTPStatusError):
+    with pytest.raises(httpx2.HTTPStatusError):
         await with_retry(fn)
     elapsed = time.monotonic() - start_time
 
